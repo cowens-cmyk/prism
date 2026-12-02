@@ -80,7 +80,9 @@ if [ $PUBLISH = 1 ]; then
   echo "==> Publishing v$VERSION to $REPO"
   PREVIOUS="$(gh release view --repo "$REPO" --json tagName -q .tagName 2>/dev/null || true)"
   NOTES="$WORK/notes.md"
-  if [ -n "$PREVIOUS" ]; then git -C "$ROOT" log "$PREVIOUS..HEAD" --format="- %s" > "$NOTES"; else echo "Prism $VERSION" > "$NOTES"; fi
+  # Releases are tagged on GitHub; fetch them so the notes can start there.
+  git -C "$ROOT" fetch --quiet --tags origin || true
+  if [ -n "$PREVIOUS" ] && git -C "$ROOT" log "$PREVIOUS..HEAD" --format="- %s" > "$NOTES" 2>/dev/null; then :; else echo "Prism $VERSION" > "$NOTES"; fi
   git -C "$ROOT" push origin HEAD:main
   gh release create "v$VERSION" "$DIST/Prism-$VERSION.dmg" --repo "$REPO" \
     --target "$(git -C "$ROOT" rev-parse HEAD)" --title "Prism $VERSION" --notes-file "$NOTES"
