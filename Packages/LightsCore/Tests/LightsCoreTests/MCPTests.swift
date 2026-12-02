@@ -372,7 +372,7 @@ final class ScriptedScreens: @unchecked Sendable {
                 return self.backgrounds[self.current] ?? .failure(.noBackground)
             } },
             pause: { _ in await Task.yield() },
-            color: { data in LightColor(hex: String(decoding: data, as: UTF8.self)) })
+            color: { data in SlimparColors.all(LightColor(hex: String(decoding: data, as: UTF8.self))) })
     }
 }
 
@@ -394,7 +394,7 @@ struct ScreensFollowerTests {
             [.success("old"), .success("old"), .success("new")],
             ["old": .success(Data("#00FF00".utf8)), "new": .success(Data("#8000FF".utf8))])
         let events = await run(screens, stale: "old", reads: 6)
-        #expect(events == [.color(LightColor(hex: "#8000FF"))])
+        #expect(events == [.color(SlimparColors.all(LightColor(hex: "#8000FF")))])
     }
 
     @Test func followsABackgroundThatChangesMidSong() async {
@@ -402,7 +402,7 @@ struct ScreensFollowerTests {
             [.success("a"), .success("a"), .success("b"), .success("b"), .success("c")],
             ["a": .success(Data("#FF0000".utf8)), "b": .success(Data("#0000FF".utf8)), "c": .success(Data("#0000FF".utf8))])
         let events = await run(screens, stale: nil, reads: 8)
-        #expect(events == [.color(LightColor(hex: "#FF0000")), .color(LightColor(hex: "#0000FF"))])
+        #expect(events == [.color(SlimparColors.all(LightColor(hex: "#FF0000"))), .color(SlimparColors.all(LightColor(hex: "#0000FF")))])
         // Asked again only when the slide changed: a, b, c.
         #expect(screens.backgroundReads == 3)
     }
@@ -412,7 +412,7 @@ struct ScreensFollowerTests {
             [.success("a"), .success("blank")],
             ["a": .success(Data("#FF0000".utf8))])
         let events = await run(screens, stale: nil, reads: 5)
-        #expect(events == [.color(LightColor(hex: "#FF0000"))])
+        #expect(events == [.color(SlimparColors.all(LightColor(hex: "#FF0000")))])
     }
 
     @Test func aDarkBackgroundHandsBackTheCuesColour() async {
@@ -420,7 +420,7 @@ struct ScreensFollowerTests {
             [.success("a"), .success("dark")],
             ["a": .success(Data("#FF0000".utf8)), "dark": .success(Data("not a colour".utf8))])
         let events = await run(screens, stale: nil, reads: 5)
-        #expect(events == [.color(LightColor(hex: "#FF0000")), .color(nil)])
+        #expect(events == [.color(SlimparColors.all(LightColor(hex: "#FF0000"))), .color(nil)])
     }
 
     @Test func theOldSlideCountsAfterItsGrace() async {
@@ -428,7 +428,7 @@ struct ScreensFollowerTests {
         // period it's taken, rather than leaving the cue unmatched.
         let screens = ScriptedScreens([], ["old": .success(Data("#00FF00".utf8))])
         let events = await run(screens, stale: "old", reads: 20)
-        #expect(events == [.color(LightColor(hex: "#00FF00"))])
+        #expect(events == [.color(SlimparColors.all(LightColor(hex: "#00FF00")))])
     }
 
     @Test func watchingOnlyNotesTheSlide() async {
@@ -459,7 +459,7 @@ struct ScreensFollowerTests {
             screens.signatures = [.success("walkIn"), .success("countdown")]
         }
         let events = await run(screens, stale: last, reads: 5)
-        #expect(events == [.color(LightColor(hex: "#8000FF"))])
+        #expect(events == [.color(SlimparColors.all(LightColor(hex: "#8000FF")))])
     }
 
     @Test func editsToTheLiveCue() {

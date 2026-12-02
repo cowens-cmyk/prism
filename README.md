@@ -41,6 +41,15 @@ moves.
   so the colour is still there the next time it goes up instead of going
   back to Screens' background. The cue's **Match Screens' background**
   switch turns it on again.
+  **Colours per group:** when a background has more than one clear
+  colour, each SlimPAR group can take one, every light in a group the same:
+  with two, the Screen and Ceiling SlimPARs take the main colour and the
+  Floor SlimPARs the other (blue and white: blue above, white below); with
+  three, Screen, Ceiling and Floor take one each. A colour needs about 5% of
+  the picture (white 10%) and has to look different from the others, so a
+  logo or a few words don't count. **Settings › Songs › SlimPAR colours ›
+  One colour for all** goes back to one colour on every SlimPAR; changing it
+  re-colours the songs from the plan, and the live song at once.
   It's on for Songs 1–5 and the Countdown, and only those six can match
   (and only they show the "Screens' background" card): the walk-in,
   announcements, message, closing, walk-out, Communion, baptisms,

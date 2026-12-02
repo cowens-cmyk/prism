@@ -261,20 +261,32 @@ struct PictureCard: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Match Screens' background")
                     .font(.body.weight(.medium))
-                Text("The SlimPARs take the colour of this item's background in Screens, checked every minute and again when it goes live. The levels stay as set here.")
+                Text("The SlimPARs take the colour of this item's background in Screens, checked every minute and again when it goes live. A background with more than one colour can give each SlimPAR group its own (Settings › Songs). The levels stay as set here.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
         .toggleStyle(.switch)
-        if model.liveCueID == cue.id, let color = model.screensColor {
+        if model.liveCueID == cue.id, let colors = model.screensColor {
             HStack(spacing: 10) {
-                Orb(color: color, size: 22)
-                Text("Matching Screens now: \(color.hex)")
-                    .font(.callout)
+                if colors.isSingle {
+                    Orb(color: colors.main, size: 22)
+                    Text("Matching Screens now: \(colors.main.hex)")
+                        .font(.callout)
+                } else {
+                    Text("Matching Screens now:")
+                        .font(.callout)
+                    ForEach([("Screen", SlimparColors.screen), ("Ceiling", SlimparColors.ceiling), ("Floor", SlimparColors.floor)], id: \.1) { name, id in
+                        HStack(spacing: 4) {
+                            Orb(color: colors.color(for: id), size: 18)
+                            Text(name).font(.caption)
+                        }
+                        .help("\(name) SlimPARs: \(colors.color(for: id).hex)")
+                    }
+                }
                 Spacer()
-                Button("Keep This Colour") { model.keepScreensColor() }
+                Button(colors.isSingle ? "Keep This Colour" : "Keep These Colours") { model.keepScreensColor() }
                     .buttonStyle(.glass)
                     .help("Save it into the cue, so it stays when Screens' background changes")
             }

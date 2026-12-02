@@ -18,9 +18,10 @@ public struct ScreensBackgroundSync: Sendable {
         public var mediaID: String
         public var itemName: String?
         public var jpeg: Data
-        /// The background's colour, or nil for a dark or black-and-white one,
-        /// which leaves the cue's colour as it is (as the live follower does).
-        public var color: LightColor?
+        /// The background's colours for the SlimPAR groups, or nil for a
+        /// dark or black-and-white one, which leaves the cue's colour as it
+        /// is (as the live follower does).
+        public var color: SlimparColors?
     }
 
     public struct Result: Equatable, Sendable {
@@ -33,21 +34,18 @@ public struct ScreensBackgroundSync: Sendable {
 
     public var plan: @Sendable () async -> Swift.Result<LightingBackgrounds, ScreensAPI.Failure>
     public var poster: @Sendable (String) async -> Swift.Result<Data, ScreensAPI.Failure>
-    public var color: @Sendable (Data) -> LightColor?
+    public var color: @Sendable (Data) -> SlimparColors?
 
-    public init(api: ScreensAPI) {
+    public init(api: ScreensAPI, perGroup: Bool) {
         plan = { await api.lightingBackgrounds() }
         poster = { await api.poster(mediaID: $0) }
-        color = { jpeg in
-            guard case .success(let image) = ScreensAPI.image(from: jpeg) else { return nil }
-            return ImagePalette.vividColors(in: image).first
-        }
+        color = { jpeg in ScreensAPI.slimparColors(from: jpeg, perGroup: perGroup) }
     }
 
     public init(
         plan: @escaping @Sendable () async -> Swift.Result<LightingBackgrounds, ScreensAPI.Failure>,
         poster: @escaping @Sendable (String) async -> Swift.Result<Data, ScreensAPI.Failure>,
-        color: @escaping @Sendable (Data) -> LightColor?
+        color: @escaping @Sendable (Data) -> SlimparColors?
     ) {
         self.plan = plan
         self.poster = poster

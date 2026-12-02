@@ -8,35 +8,34 @@ import Foundation
 /// backgrounds part way through.
 public struct ScreensFollower: Sendable {
     public enum Event: Equatable, Sendable {
-        /// The background's colour, or nil for a dark or black-and-white
-        /// one, which leaves the cue's own colour up.
-        case color(LightColor?)
+        /// The background's colours for the SlimPAR groups, or nil for a
+        /// dark or black-and-white one, which leaves the cue's own colour up.
+        case color(SlimparColors?)
         case problem(String?)
     }
 
     public var signature: @Sendable () async -> Result<String, ScreensAPI.Failure>
     public var background: @Sendable () async -> Result<Data, ScreensAPI.Failure>
     public var pause: @Sendable (Double) async -> Void
-    /// The background's colour from its JPEG.
-    public var color: @Sendable (Data) -> LightColor?
+    /// The background's colours from its JPEG.
+    public var color: @Sendable (Data) -> SlimparColors?
     /// How long the slide that was up before the note gets to give way.
     public var staleGrace: Double = 2
 
-    public init(api: ScreensAPI) {
+    /// `perGroup`: a background with more than one colour gives each SlimPAR
+    /// group its own (SlimparColors.fromBackground); off, one colour for all.
+    public init(api: ScreensAPI, perGroup: Bool) {
         signature = { await api.liveSignature() }
         background = { await api.backgroundJPEG() }
         pause = { try? await Task.sleep(for: .seconds($0)) }
-        color = { jpeg in
-            guard case .success(let image) = ScreensAPI.image(from: jpeg) else { return nil }
-            return ImagePalette.vividColors(in: image).first
-        }
+        color = { jpeg in ScreensAPI.slimparColors(from: jpeg, perGroup: perGroup) }
     }
 
     public init(
         signature: @escaping @Sendable () async -> Result<String, ScreensAPI.Failure>,
         background: @escaping @Sendable () async -> Result<Data, ScreensAPI.Failure>,
         pause: @escaping @Sendable (Double) async -> Void,
-        color: @escaping @Sendable (Data) -> LightColor?
+        color: @escaping @Sendable (Data) -> SlimparColors?
     ) {
         self.signature = signature
         self.background = background
@@ -57,7 +56,7 @@ public struct ScreensFollower: Sendable {
     ) async -> String? {
         var current: String?
         var lastJPEG: Data?
-        var lastColor: LightColor??
+        var lastColor: SlimparColors??
         var elapsed = 0.0
         while !Task.isCancelled, await stillLive() {
             var problem: String?

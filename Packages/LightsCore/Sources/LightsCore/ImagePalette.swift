@@ -21,55 +21,124 @@ public enum ImagePalette {
     /// Only real colour; empty for black, grey or white. A song matching
     /// Screens keeps its own colour then, rather than turning white.
     public static func vividColors(in image: CGImage, count: Int = 5) -> [LightColor] {
-        let side = 48
-        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
-              let context = CGContext(
-                data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4,
-                space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
-        else { return [] }
-        context.interpolationQuality = .medium
-        context.draw(image, in: CGRect(x: 0, y: 0, width: side, height: side))
-        guard let data = context.data else { return [] }
-        let pixels = data.bindMemory(to: UInt8.self, capacity: side * side * 4)
+        guard let analysis = Analysis(image) else { return [] }
+        return analysis.ranked(count: count).map(\.color)
+    }
 
-        // Hue buckets weighted by how vivid each pixel is, so a dark
-        // background with a blue glow reads as blue, not black, and a
-        // little bright colour outweighs a lot of grey.
-        let bins = 36
+    /// A vivid colour needs this share of the picture to light a SlimPAR
+    /// group of its own; a small flare or a logo doesn't.
+    static let groupColorShare = 0.05
+    /// White (or near white) needs this much: a blue and white background
+    /// gives white, a few white words on blue don't.
+    static let groupWhiteShare = 0.10
+    /// Two colours closer than this in hue are one colour to the room.
+    static let groupHueSpacing = 45.0
+
+    /// Up to three colours for the SlimPAR groups, strongest first. The
+    /// first is always `vividColors(in:).first`, the colour matching used
+    /// on its own; the others are clearly different colours that cover
+    /// enough of the picture, white included. Empty for a black-and-white
+    /// or dark picture, which leaves the cue's own colours up.
+    public static func groupColors(in image: CGImage, max: Int = 3) -> [LightColor] {
+        guard let analysis = Analysis(image) else { return [] }
+        let ranked = analysis.ranked(count: 8)
+        guard let first = ranked.first else { return [] }
+        var candidates: [(color: LightColor, hue: Double?, share: Double)] = ranked.dropFirst()
+            .filter { $0.share >= groupColorShare }
+            .map { ($0.color, $0.hue, $0.share) }
+        if analysis.whiteShare >= groupWhiteShare { candidates.append((.white, nil, analysis.whiteShare)) }
+        candidates.sort { $0.share > $1.share }
+        var chosen: [(color: LightColor, hue: Double?)] = [(first.color, first.hue)]
+        for candidate in candidates where chosen.count < max {
+            let distinct = chosen.allSatisfy { taken in
+                switch (taken.hue, candidate.hue) {
+                case let (a?, b?): return hueDistance(a, b) >= groupHueSpacing
+                case (nil, nil): return false
+                default: return true
+                }
+            }
+            if distinct { chosen.append((candidate.color, candidate.hue)) }
+        }
+        return chosen.map(\.color)
+    }
+
+    static func hueDistance(_ a: Double, _ b: Double) -> Double {
+        let d = abs(a - b).truncatingRemainder(dividingBy: 360)
+        return min(d, 360 - d)
+    }
+
+    /// One pass over a small copy of the picture.
+    struct Analysis {
+        static let side = 48
+        static let bins = 36
         var weight = [Double](repeating: 0, count: bins)
         var sums = [(Double, Double, Double)](repeating: (0, 0, 0), count: bins)
+        /// Pixels per hue bucket, for how much of the picture a colour covers.
+        var pixels = [Int](repeating: 0, count: bins)
         var total = 0.0
-        for i in 0..<(side * side) {
-            let alpha = Double(pixels[i * 4 + 3]) / 255
-            guard alpha > 0.1 else { continue }
-            let r = Double(pixels[i * 4]) / 255 / alpha
-            let g = Double(pixels[i * 4 + 1]) / 255 / alpha
-            let b = Double(pixels[i * 4 + 2]) / 255 / alpha
-            let peak = max(r, g, b), low = min(r, g, b)
-            total += 1
-            guard peak > 0.12 else { continue }
-            let saturation = (peak - low) / peak
-            guard saturation > 0.2 else { continue }
-            let w = saturation * saturation * peak
-            let bin = min(Int(hue(r, g, b) / 360 * Double(bins)), bins - 1)
-            weight[bin] += w
-            sums[bin].0 += r * w
-            sums[bin].1 += g * w
-            sums[bin].2 += b * w
-        }
-        guard total > 0, weight.reduce(0, +) / total >= minimumVividShare else { return [] }
+        var white = 0
 
-        var result: [LightColor] = []
-        var taken = Set<Int>()
-        while result.count < count {
-            guard let best = (0..<bins).filter({ !taken.contains($0) && weight[$0] > 0 })
-                .max(by: { weight[$0] < weight[$1] }) else { break }
-            // A bucket next to one already taken is the same colour.
-            for offset in -1...1 { taken.insert((best + offset + bins) % bins) }
-            let w = weight[best]
-            result.append(LightColor(red: sums[best].0 / w, green: sums[best].1 / w, blue: sums[best].2 / w).atFullStrength)
+        var whiteShare: Double { total > 0 ? Double(white) / total : 0 }
+
+        init?(_ image: CGImage) {
+            let side = Self.side, bins = Self.bins
+            guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+                  let context = CGContext(
+                    data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4,
+                    space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+            else { return nil }
+            context.interpolationQuality = .medium
+            context.draw(image, in: CGRect(x: 0, y: 0, width: side, height: side))
+            guard let data = context.data else { return nil }
+            let bytes = data.bindMemory(to: UInt8.self, capacity: side * side * 4)
+
+            // Hue buckets weighted by how vivid each pixel is, so a dark
+            // background with a blue glow reads as blue, not black, and a
+            // little bright colour outweighs a lot of grey.
+            for i in 0..<(side * side) {
+                let alpha = Double(bytes[i * 4 + 3]) / 255
+                guard alpha > 0.1 else { continue }
+                let r = Double(bytes[i * 4]) / 255 / alpha
+                let g = Double(bytes[i * 4 + 1]) / 255 / alpha
+                let b = Double(bytes[i * 4 + 2]) / 255 / alpha
+                let peak = Swift.max(r, g, b), low = Swift.min(r, g, b)
+                total += 1
+                guard peak > 0.12 else { continue }
+                let saturation = (peak - low) / peak
+                if saturation < 0.15, peak > 0.7 { white += 1 }
+                guard saturation > 0.2 else { continue }
+                let w = saturation * saturation * peak
+                let bin = Swift.min(Int(hue(r, g, b) / 360 * Double(bins)), bins - 1)
+                weight[bin] += w
+                pixels[bin] += 1
+                sums[bin].0 += r * w
+                sums[bin].1 += g * w
+                sums[bin].2 += b * w
+            }
         }
-        return result
+
+        /// The vivid colours, strongest first, with their hue and share of
+        /// the picture; empty when there's too little colour.
+        func ranked(count: Int) -> [(color: LightColor, hue: Double, share: Double)] {
+            let bins = Self.bins
+            guard total > 0, weight.reduce(0, +) / total >= minimumVividShare else { return [] }
+            var result: [(color: LightColor, hue: Double, share: Double)] = []
+            var taken = Set<Int>()
+            while result.count < count {
+                guard let best = (0..<bins).filter({ !taken.contains($0) && weight[$0] > 0 })
+                    .max(by: { weight[$0] < weight[$1] }) else { break }
+                // A bucket next to one already taken is the same colour.
+                var covered = 0
+                for offset in -1...1 {
+                    let bin = (best + offset + bins) % bins
+                    if taken.insert(bin).inserted { covered += pixels[bin] }
+                }
+                let w = weight[best]
+                let color = LightColor(red: sums[best].0 / w, green: sums[best].1 / w, blue: sums[best].2 / w).atFullStrength
+                result.append((color, (Double(best) + 0.5) * 360 / Double(bins), Double(covered) / total))
+            }
+            return result
+        }
     }
 
     public static func colors(at url: URL, count: Int = 5) -> [LightColor]? {

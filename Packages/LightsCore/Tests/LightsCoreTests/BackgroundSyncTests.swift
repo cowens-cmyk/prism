@@ -51,7 +51,7 @@ struct ScreensBackgroundSyncTests {
                 asked.add(id)
                 return missing.contains(id) ? .failure(.noBackground) : .success(Data(id.utf8))
             },
-            color: { String(decoding: $0, as: UTF8.self) == "dark" ? nil : red })
+            color: { String(decoding: $0, as: UTF8.self) == "dark" ? nil : SlimparColors(red) })
     }
 
     final class Asked: @unchecked Sendable {
@@ -69,7 +69,7 @@ struct ScreensBackgroundSyncTests {
         ], asked: asked).check(positions: ["song1", "song2"], seen: ["song1": "old", "song2": "same"]).get()
         #expect(result.updates.map(\.position) == ["song1"])
         #expect(result.updates.first?.mediaID == "new")
-        #expect(result.updates.first?.color == red)
+        #expect(result.updates.first?.color == SlimparColors(red))
         #expect(asked.all == ["new"])
         #expect(result.planName == "Sunday")
     }

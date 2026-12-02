@@ -71,6 +71,17 @@ final class AppModel {
         }
     }
     var outputEnabled: Bool { didSet { defaults.set(outputEnabled, forKey: "output"); engine.setOutputEnabled(outputEnabled) } }
+    /// On: a Screens background with more than one colour gives each SlimPAR
+    /// group (Screen, Ceiling, Floor) its own. Off: one colour on all of
+    /// them, as matching first worked. Changing it re-colours the songs from
+    /// the plan, and the live song at once.
+    var slimparColorsPerGroup: Bool {
+        didSet {
+            guard slimparColorsPerGroup != oldValue else { return }
+            defaults.set(slimparColorsPerGroup, forKey: "slimparColorsPerGroup")
+            recolourFromScreens()
+        }
+    }
 
     private let defaults = UserDefaults.standard
     private let sender: SACNSender
@@ -81,7 +92,8 @@ final class AppModel {
     private var activity: NSObjectProtocol?
 
     init() {
-        defaults.register(defaults: ["network": "all", "followScreens": true, "output": true, "appearance": "dark"])
+        defaults.register(defaults: ["network": "all", "followScreens": true, "output": true, "appearance": "dark",
+                                     "slimparColorsPerGroup": true])
         appearance = defaults.string(forKey: "appearance") ?? "dark"
         networkChoice = defaults.string(forKey: "network") ?? "all"
         unicastText = defaults.string(forKey: "unicast") ?? ""
@@ -107,6 +119,7 @@ final class AppModel {
         listensToAllMIDI = defaults.bool(forKey: "allMIDI")
         followsScreens = defaults.bool(forKey: "followScreens")
         outputEnabled = defaults.bool(forKey: "output")
+        slimparColorsPerGroup = defaults.bool(forKey: "slimparColorsPerGroup")
 
         // One CID per Mac, kept: nodes and the monitor tell sources apart by it.
         let cid = defaults.string(forKey: "cid").flatMap(UUID.init(uuidString:)) ?? UUID()
@@ -147,6 +160,12 @@ final class AppModel {
         if !defaults.bool(forKey: "matchingDefaultsApplied") {
             edit { $0.applyMatchingDefaults() }
             defaults.set(true, forKey: "matchingDefaultsApplied")
+        }
+        // Once per Mac, when colours per group arrive: the next plan check
+        // takes every song's background again.
+        if !defaults.bool(forKey: "slimparGroupsApplied") {
+            defaults.removeObject(forKey: Self.seenBackgroundsKey)
+            defaults.set(true, forKey: "slimparGroupsApplied")
         }
         if !defaults.bool(forKey: "songSlimparsDimmed") {
             edit { [rig] in $0.dimSongSlimpars(rig: rig) }
@@ -406,9 +425,9 @@ final class AppModel {
     }
     var screensAPI: ScreensAPI { ScreensAPI(host: screensHost, port: screensPort, key: screensKey) }
 
-    /// The colour the live cue's SlimPARs took from Screens, if they did.
-    /// It isn't saved into the cue: next week's song has another background.
-    private(set) var screensColor: LightColor?
+    /// The colours the live cue's SlimPARs took from Screens, if they did.
+    /// They aren't saved into the cue: next week's song has another background.
+    private(set) var screensColor: SlimparColors?
     /// The last time matching didn't work, for the editor and Settings.
     private(set) var screensProblem: String?
     /// The follower, or the watch on Screens' slide while a cue that
@@ -421,8 +440,8 @@ final class AppModel {
     /// The live cue as it is in the room: with Screens' colour when matched.
     var liveLook: Cue? {
         guard let live = cue(liveCueID) else { return nil }
-        guard let color = screensColor else { return live }
-        return live.withSlimparColor(color, rig: rig)
+        guard let colors = screensColor else { return live }
+        return live.withSlimparColors(colors, rig: rig)
     }
 
     /// What was live in Screens just before the latest cue went up, whether
@@ -444,7 +463,7 @@ final class AppModel {
             return
         }
         let stale = lastScreensSignature
-        let follower = ScreensFollower(api: api)
+        let follower = ScreensFollower(api: api, perGroup: slimparColorsPerGroup)
         matchTask = Task { @MainActor in
             await follower.run(
                 stale: stale,
@@ -465,7 +484,7 @@ final class AppModel {
         stopFollowingScreens()
         let api = screensAPI
         guard api.isSetUp else { return }
-        let follower = ScreensFollower(api: api)
+        let follower = ScreensFollower(api: api, perGroup: slimparColorsPerGroup)
         matchTask = Task { @MainActor in
             await follower.watch(
                 stillLive: { [weak self] in self?.liveCueID == cueID },
@@ -493,22 +512,31 @@ final class AppModel {
     /// A dark or black-and-white background leaves the cue's own colour up,
     /// rather than turning the SlimPARs white. A new colour joins the cue's
     /// fade if it's still running, and otherwise eases in.
-    private func takeScreensColor(_ color: LightColor?) {
-        guard color?.hex != screensColor?.hex else { return }
-        screensColor = color
+    private func takeScreensColor(_ colors: SlimparColors?) {
+        guard colors != screensColor else { return }
+        screensColor = colors
         guard let look = liveLook else { return }
         let remaining = look.fade - Date().timeIntervalSince(liveSince)
         engine.go(look, fade: max(remaining, 1.5))
     }
 
-    /// Writes the matched colour into the cue, for a song that should keep it.
+    /// Writes the matched colours into the cue, for a song that should keep them.
     func keepScreensColor() {
-        guard let color = screensColor, let id = liveCueID else { return }
+        guard let colors = screensColor, let id = liveCueID else { return }
         edit { show in
             guard let cue = show.cue(id) else { return }
-            show.replace(cue.withSlimparColor(color, rig: rig))
+            show.replace(cue.withSlimparColors(colors, rig: rig))
         }
         screensColor = nil
+    }
+
+    /// After the colours-per-group switch changes: the songs take their
+    /// backgrounds from the plan again (the live one after it's done), and
+    /// a live song that's matching re-reads Screens' background now.
+    private func recolourFromScreens() {
+        defaults.removeObject(forKey: Self.seenBackgroundsKey)
+        if let id = followingCueID, id == liveCueID { matchScreensBackground(for: id) }
+        checkBackgroundsNow()
     }
 
     // MARK: Screens' plan
@@ -551,7 +579,7 @@ final class AppModel {
             return
         }
         let seen = defaults.dictionary(forKey: Self.seenBackgroundsKey) as? [String: String] ?? [:]
-        switch await ScreensBackgroundSync(api: api).check(positions: wanted, seen: seen) {
+        switch await ScreensBackgroundSync(api: api, perGroup: slimparColorsPerGroup).check(positions: wanted, seen: seen) {
         case .failure(let failure):
             backgroundCheck = (Date(), failure.message, false)
         case .success(let result):
@@ -602,7 +630,7 @@ final class AppModel {
                 guard var edited = show.cue(cue.id) else { continue }
                 edited.image = stored ?? edited.image
                 edited.palette = palette
-                if let color = update.color { edited = edited.withSlimparColor(color, rig: rig) }
+                if let colors = update.color { edited = edited.withSlimparColors(colors, rig: rig) }
                 show.replace(edited)
             }
         }
@@ -723,7 +751,7 @@ extension AppModel: PrismControl {
             midiInputs: midiStatus.connected,
             otherSourcesSending: otherSources.map(\.name),
             networks: activeNetworks.map { "\($0.name) \($0.address)" },
-            screensColor: screensColor?.hex,
+            screensColor: screensColor?.summary,
             screensProblem: screensProblem)
     }
 

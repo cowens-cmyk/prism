@@ -50,6 +50,10 @@ user-facing text is short, plain and factual.
 - Claude's server answers nothing without the key, and is off until
   Settings › Claude turns it on. Every tool edits through
   `AppModel.editShow`, the same path as the window.
+- Matching takes `SlimparColors` (one colour, or one per SlimPAR group from
+  `ImagePalette.groupColors`); its first colour is always
+  `vividColors(in:).first`, so "One colour for all" behaves exactly as
+  matching did before. Each group stays one colour.
 - Screens' colour on a matched song (`AppModel.screensColor`) is never
   written into the cue unless the operator presses Keep This Colour.
 - Prism reads Screens' live slide while any cue is up, not only a matching
