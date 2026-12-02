@@ -71,6 +71,12 @@ moves.
 The window is dark grey, lit by a gradient of the colours on in the room,
 and fades with the lights. Settings › General switches to light.
 
+The window stays on the display furthest right (Screens has the left).
+When Prism opens, and when a display is plugged in, wakes or the two swap
+places, it moves there once it has finished opening: filling that display
+if it filled the old one, otherwise at the same size. Settings › General ›
+Window turns this off.
+
 Quitting while a cue is up asks first.
 
 Lightkey must be closed while Prism runs. Two programs sending to the
@@ -193,6 +199,11 @@ xcodegen generate && open Prism.xcodeproj
 ```bash
 scripts/release-dmg.sh
 ```
+
+On a Mac where Xcode is signed in to the team but has no Developer ID
+certificate in the Keychain (the booth Mac), `scripts/release-cloud.sh
+[--publish]` signs through Xcode's cloud signing instead (not notarized;
+the updater checks the signature).
 
 The DMG lands in `build/dist`. The icon is drawn by
 `swift tools/make-icon.swift App/Assets.xcassets/AppIcon.appiconset`. It is signed with the church's Developer ID

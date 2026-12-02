@@ -9,7 +9,17 @@ import SystemConfiguration
 @Observable
 final class AppModel {
     let rig = Rig.hope
-    let store = ShowStore.standard
+    let store: ShowStore = {
+        #if DEBUG
+        // A test copy that leaves the real show and its Desktop copy alone.
+        if let folder = ProcessInfo.processInfo.environment["HL_SHOW_FOLDER"] {
+            return ShowStore(folder: URL(fileURLWithPath: folder, isDirectory: true))
+        }
+        #endif
+        return ShowStore.standard
+    }()
+    /// Keeps the window on the right display (Settings › General).
+    let windowKeeper = WindowKeeper()
 
     private(set) var show: Show
     var selectedCueID: String?
@@ -78,15 +88,20 @@ final class AppModel {
         midiChannel = defaults.object(forKey: "midiChannel") as? Int ?? 16
         screensHost = defaults.string(forKey: "screensHost") ?? "127.0.0.1"
         screensPort = defaults.object(forKey: "screensPort") as? Int ?? ScreensAPI.defaultPort
-        screensKey = Keychain.read()
         #if DEBUG
-        // Tests against a stand-in Screens without touching the keychain.
-        if let key = ProcessInfo.processInfo.environment["HL_SCREENS_KEY"] { screensKey = key }
+        // Tests against a stand-in Screens without touching the keychain
+        // (reading the release's item from a Debug build makes macOS ask).
+        screensKey = ProcessInfo.processInfo.environment["HL_SCREENS_KEY"] ?? Keychain.read()
+        #else
+        screensKey = Keychain.read()
         #endif
         claudeEnabled = defaults.bool(forKey: "claude")
-        claudeKey = Keychain.read(service: Keychain.claude)
         #if DEBUG
-        if let key = ProcessInfo.processInfo.environment["HL_CLAUDE_KEY"] { claudeKey = key }
+        claudeKey = ProcessInfo.processInfo.environment["HL_CLAUDE_KEY"] ?? Keychain.read(service: Keychain.claude)
+        #else
+        claudeKey = Keychain.read(service: Keychain.claude)
+        #endif
+        #if DEBUG
         if let port = ProcessInfo.processInfo.environment["HL_CLAUDE_PORT"].flatMap(UInt16.init) { claudePort = port }
         #endif
         listensToAllMIDI = defaults.bool(forKey: "allMIDI")

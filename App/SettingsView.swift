@@ -20,7 +20,7 @@ struct SettingsView: View {
     // window can't be resized.
     var body: some View {
         TabView(selection: $tab) {
-            page { look; updates; show }
+            page { look; window; updates; show }
                 .tabItem { Label("General", systemImage: "gearshape") }
                 .tag("General")
             page { lights }
@@ -69,6 +69,15 @@ struct SettingsView: View {
                 Text("Light").tag("light")
                 Text("Match the Mac").tag("system")
             }
+        }
+    }
+
+    private var window: some View {
+        Section("Window") {
+            Toggle("Keep Prism on the right display", isOn: Bindable(model.windowKeeper).isOn)
+            Text("When Prism opens, and when a display is plugged in, wakes or swaps, its window moves to the display furthest right. Screens has the left one.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
         }
     }
 

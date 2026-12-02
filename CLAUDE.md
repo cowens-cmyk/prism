@@ -15,6 +15,9 @@ user-facing text is short, plain and factual.
   Screens' live background), `PrismTools.swift` (Claude's MCP tools, over the
   `PrismControl` protocol the app model adopts), `MCPServer.swift` (JSON-RPC)
   and `MCPHost.swift` (the HTTP server on port 6990 and its key).
+- `WindowPlacement.swift` (LightsCore) — where the window goes on the
+  rightmost display; `App/WindowKeeper.swift` applies it at launch and on
+  display changes.
 - `App` — SwiftUI and CoreMIDI only. `AppModel` owns the engine; every edit
   goes through `AppModel.update(_:)`.
 - `tools/import-lightkey.py` — regenerates `DefaultShow.json` from a
@@ -78,7 +81,12 @@ screenshots and tests: `HL_OPEN_COLOR=1` opens the first SlimPAR colour
 picker, `HL_WINDOW=1300x1000` sizes the window, `HL_SETTINGS=Lights` opens
 Settings on that tab (General, Lights, Screens, Songs, Claude), `HL_SCREENS_KEY=…` sets the
 Screens key without the keychain, `HL_CLAUDE_KEY=…` and `HL_CLAUDE_PORT=…`
-set Claude's key and port the same way. Quitting asks first while a cue is up, so
+set Claude's key and port the same way (empty skips the keychain, so a
+Debug copy doesn't make macOS ask). `HL_SHOW_FOLDER=<folder>` keeps the show
+there with no Desktop copy, so a test copy beside the real Prism leaves the
+real show alone; build it with `PRODUCT_BUNDLE_IDENTIFIER=org.hopejc.prism.dev`
+so its settings are its own. macOS remembers a window that filled a display
+per app and reopens it there, so test window placement with a fresh bundle id. Quitting asks first while a cue is up, so
 a test harness stops the app with `pkill -x "Prism"`.
 
 Song matching needs Screens' `GET /v1/show/frames/background` (Screens
@@ -100,7 +108,8 @@ sha256(salt + secret)), and drive it through `/mcp` and `/v1/show/slide`.
 Export Screens' defaults first and put them back after.
 
 Releases: bump `MARKETING_VERSION` in `project.yml`, commit, then
-`scripts/release-dmg.sh --publish` (pushes main to github.com/cowens-cmyk/prism
+`scripts/release-dmg.sh --publish` (`scripts/release-cloud.sh --publish` on
+the booth Mac, which signs through Xcode's account) (pushes main to github.com/cowens-cmyk/prism
 and creates the release installed copies update from). Only when Cameron
 asks for an update to go out.
 

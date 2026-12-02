@@ -47,6 +47,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         model.start()
+        model.windowKeeper.start()
         AppUpdater.shared.start()
         #if DEBUG
         // Screenshots at a set size: HL_WINDOW=1300x1040.
