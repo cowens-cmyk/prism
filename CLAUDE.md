@@ -18,6 +18,10 @@ user-facing text is short, plain and factual.
 - `WindowPlacement.swift` (LightsCore) — where the window goes on the
   rightmost display; `App/WindowKeeper.swift` applies it at launch and on
   display changes.
+- `Schedule.swift` (LightsCore) — weekly and one-time scene changes, what's
+  due and what's next, Schedule.json; `App/AppModel+Schedule.swift` checks it
+  every 15 s, `App/ScheduleView.swift` edits it, `App/PowerView.swift` is the
+  big on/off button shown while the lights are off.
 - `App` — SwiftUI and CoreMIDI only. `AppModel` owns the engine; every edit
   goes through `AppModel.update(_:)`.
 - `tools/import-lightkey.py` — regenerates `DefaultShow.json` from a

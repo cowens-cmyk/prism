@@ -31,6 +31,9 @@ struct PrismApp: App {
                     .keyboardShortcut(.return, modifiers: .command)
                 Button("Blackout") { if let cue = delegate.model.blackoutCue { delegate.model.go(cue) } }
                     .keyboardShortcut("b", modifiers: [.command, .shift])
+                Divider()
+                Button("Schedule…") { delegate.model.showsSchedule = true }
+                    .keyboardShortcut("s", modifiers: [.command, .shift])
             }
         }
         Settings {

@@ -29,6 +29,13 @@ struct ContentView: View {
                 .animation(.spring(duration: 0.35), value: model.otherSources)
             }
         }
+        .overlay {
+            if model.showsPower {
+                PowerView(model: model)
+                    .transition(.opacity)
+            }
+        }
+        .animation(.easeInOut(duration: 0.3), value: model.showsPower)
         .containerBackground(for: .window) {
             AmbientBackground(glows: model.ambientGlows, fade: model.ambientFade)
         }
@@ -41,6 +48,22 @@ struct ContentView: View {
             }
             ToolbarItem(placement: .primaryAction) {
                 Button {
+                    model.showsPower.toggle()
+                } label: {
+                    Label("Power", systemImage: "power")
+                }
+                .help("The big on/off button for the lights")
+            }
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    model.showsSchedule = true
+                } label: {
+                    Label("Schedule", systemImage: "calendar.badge.clock")
+                }
+                .help("Turn scenes on and off by the clock (⇧⌘S)")
+            }
+            ToolbarItem(placement: .primaryAction) {
+                Button {
                     if let cue = model.blackoutCue { model.go(cue) }
                 } label: {
                     Label("Blackout", systemImage: "moon.fill")
@@ -48,6 +71,9 @@ struct ContentView: View {
                 .help("Turn everything off now (⇧⌘B)")
                 .disabled(model.blackoutCue == nil)
             }
+        }
+        .sheet(isPresented: $model.showsSchedule) {
+            ScheduleView(model: model)
         }
         .tint(Theme.accent)
         .preferredColorScheme(model.colorScheme)
@@ -105,6 +131,14 @@ struct OutputStatus: View {
                 .foregroundStyle(output.ok ? Color.secondary : Color.orange)
             Label(screens, systemImage: "rectangle.on.rectangle")
                 .foregroundStyle(.secondary)
+            if let waiting = model.scheduleWaiting {
+                Label("Schedule waiting for Screens: \(model.sceneName(waiting.cueID))", systemImage: "hourglass")
+                    .foregroundStyle(.orange)
+            } else if let next = model.scheduleNext {
+                Label("Next: \(model.sceneName(next.cueID)) \(AppModel.when(next.at))", systemImage: "calendar.badge.clock")
+                    .foregroundStyle(.secondary)
+                    .help("The schedule's next change")
+            }
             if let saved = model.lastSaved {
                 Label("Saved \(saved.formatted(date: .omitted, time: .shortened))", systemImage: "checkmark.circle")
                     .foregroundStyle(.secondary)

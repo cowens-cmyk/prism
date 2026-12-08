@@ -13,6 +13,26 @@ moves.
   no show of its own opens that file. macOS asks once to let Prism use the
   Desktop folder.
 
+- **Power button:** whenever the lights are off (Blackout, or nothing up),
+  a big power button covers the window, so anyone walking in can turn the
+  lights on with one click; on is the Walk-in scene. With the lights on, the
+  same button turns them off (it asks first if Screens sent a cue in the
+  last 15 minutes). It says when the schedule next turns them on or off.
+  **Scenes and Cues** (or Esc) closes it; the ⏻ toolbar button brings it
+  back. It closes by itself when Screens sends a cue.
+- **Schedule:** the calendar toolbar button (⇧⌘S). **Every week:** a scene
+  at a time on chosen days; Blackout is off. A new Mac starts with Sundays
+  on at 6:00 AM and off at 2:00 PM, and Monday to Thursday on at 8:00 AM and
+  off at 4:00 PM (on is Walk-in). **One time:** a scene on a date; by
+  default it replaces that day's weekly times, and "No change" just switches
+  them off for the day (a holiday). Past dates are removed the day after.
+  Prism must be open; a change missed while the Mac was off is made if
+  Prism opens within ten minutes of it. **Wait while Screens is running**
+  (on by default): a change that falls due within 15 minutes of a Screens
+  cue waits until Screens has been quiet for 15 minutes, so a service that
+  runs long isn't blacked out; the toolbar and the sheet show what's
+  waiting, with Go Now and Skip. Saved in Schedule.json beside the show
+  (not in Show.json, whose format Screens reads).
 - **Go to a cue:** click ▶ next to it, or select it and press **Go** (⌘↩).
   The live cue is hard to miss: its row in the list is outlined in green
   with a pulsing LIVE tag, its header on the right turns green, and the

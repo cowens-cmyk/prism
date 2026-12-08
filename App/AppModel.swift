@@ -83,7 +83,27 @@ final class AppModel {
         }
     }
 
-    private let defaults = UserDefaults.standard
+    // MARK: Schedule (the rest is in AppModel+Schedule.swift)
+
+    let scheduleStore: ScheduleStore
+    /// Change it through `updateSchedule`, which saves.
+    var schedule: Schedule
+    /// The next change, refreshed on each check and edit.
+    var scheduleNext: Schedule.Occurrence?
+    /// The last change the schedule made, for the window to show.
+    var scheduleLast: (at: Date, text: String)?
+    /// A change that fell due while Screens was running a service.
+    var scheduleWaiting: Schedule.Occurrence?
+    var scheduleError: String?
+    /// The Schedule sheet, opened from the toolbar or the Cue menu.
+    var showsSchedule = false
+    /// The big power button over the window (PowerView.swift). Up whenever
+    /// the lights go off; away when someone closes it or Screens starts
+    /// sending cues.
+    var showsPower = false
+    @ObservationIgnored var scheduleChecked = Date()
+
+    let defaults = UserDefaults.standard
     private let sender: SACNSender
     private let engine: LightEngine
     private var monitor: SACNMonitor!
@@ -126,6 +146,8 @@ final class AppModel {
         defaults.set(cid.uuidString, forKey: "cid")
         sender = SACNSender(cid: cid)
         engine = LightEngine(rig: rig, sink: sender)
+        scheduleStore = ScheduleStore(folder: store.folder)
+        schedule = scheduleStore.load().pruned(now: Date())
         show = store.load()
         selectedCueID = show.cues.first?.id
 
@@ -178,9 +200,11 @@ final class AppModel {
         if let id = defaults.string(forKey: "liveCue"), let cue = cue(id) {
             go(cue, fade: 0)
         }
+        if !lightsAreOn { showsPower = true }
         watchNetworks()
         applyClaude()
         startBackgroundChecks()
+        startSchedule()
         // The show file on the Desktop is there from the first launch, not
         // only once something has been changed.
         saveNow()
@@ -225,6 +249,7 @@ final class AppModel {
         engine.go(cue, fade: fade)
         liveCueID = cue.id
         defaults.set(cue.id, forKey: "liveCue")
+        if cue.id == Cue.blackoutID { showsPower = true }
         // However the cue went up (Screens, a click, Claude, a relaunch), a
         // cue that matches Screens asks for the background on screen now.
         if cue.followsScreensBackground {
@@ -394,6 +419,9 @@ final class AppModel {
             edit { $0.assign(note: note, to: id) }
             learningCueID = nil
         case .fire(let id):
+            // Screens is running: the operator wants the scenes, not the
+            // power button.
+            showsPower = false
             go(id: id)
         case .ignore:
             if learningCueID != nil { learningCueID = nil }
