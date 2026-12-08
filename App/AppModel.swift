@@ -104,6 +104,8 @@ final class AppModel {
     @ObservationIgnored var scheduleChecked = Date()
 
     let defaults = UserDefaults.standard
+    /// When the live cue went up, for the schedule's catch-up at launch.
+    static let liveSinceKey = "liveCueSince"
     private let sender: SACNSender
     private let engine: LightEngine
     private var monitor: SACNMonitor!
@@ -197,8 +199,19 @@ final class AppModel {
         // doesn't drop the room to black. With no fade: the engine starts
         // from a dark frame, so any fade would black the room out first and
         // climb back, while the nodes are most likely still holding this look.
-        if let id = defaults.string(forKey: "liveCue"), let cue = cue(id) {
+        // Unless the schedule changed the lights while Prism was closed (a
+        // 4 PM off missed by opening at 4:20): then that change, outside
+        // service times.
+        let liveSinceSaved = defaults.object(forKey: Self.liveSinceKey) as? Date
+        if let missed = schedule.catchUp(liveSince: liveSinceSaved, now: Date()),
+           let id = missed.cueID, let cue = cue(id) {
             go(cue, fade: 0)
+            noteCaughtUp(missed)
+        } else if let id = defaults.string(forKey: "liveCue"), let cue = cue(id) {
+            go(cue, fade: 0)
+            // Putting the same scene back isn't a new one: a later restart
+            // still sees the change it missed.
+            if let liveSinceSaved { defaults.set(liveSinceSaved, forKey: Self.liveSinceKey) }
         }
         if !lightsAreOn { showsPower = true }
         watchNetworks()
@@ -249,6 +262,7 @@ final class AppModel {
         engine.go(cue, fade: fade)
         liveCueID = cue.id
         defaults.set(cue.id, forKey: "liveCue")
+        defaults.set(liveSince, forKey: Self.liveSinceKey)
         if cue.id == Cue.blackoutID { showsPower = true }
         // However the cue went up (Screens, a click, Claude, a relaunch), a
         // cue that matches Screens asks for the background on screen now.

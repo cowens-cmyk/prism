@@ -42,6 +42,14 @@ extension AppModel {
         return now.timeIntervalSince(last) < Schedule.quietMinutes * 60
     }
 
+    /// A change made at launch that fell due while Prism was closed. The
+    /// clock check starts from now, so it isn't made twice.
+    func noteCaughtUp(_ missed: Schedule.Occurrence) {
+        scheduleLast = (Date(), "\(sceneName(missed.cueID)), due \(Self.when(missed.at)), made when Prism opened")
+        scheduleChecked = Date()
+        defaults.set(scheduleChecked, forKey: Self.checkedKey)
+    }
+
     func runWaitingNow() {
         guard let waiting = scheduleWaiting else { return }
         scheduleWaiting = nil

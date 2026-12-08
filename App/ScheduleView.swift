@@ -70,7 +70,7 @@ struct ScheduleView: View {
                 LabeledContent("Last") { Text(last.text).foregroundStyle(.secondary) }
             }
         } footer: {
-            Text("Prism puts up the scene at that time, as a click on it would. Blackout turns everything off. Prism has to be open; a change missed while the Mac was off is made if Prism opens within ten minutes of it.")
+            Text("Prism puts up the scene at that time, as a click on it would. Blackout turns everything off. Prism has to be open. When it opens, it makes the last change it missed while closed (up to a week back), unless a scene was put up after it, and never during service times: Sundays 5 AM–2 PM, Wednesdays 5–9 PM.")
                 .foregroundStyle(.secondary)
         }
     }

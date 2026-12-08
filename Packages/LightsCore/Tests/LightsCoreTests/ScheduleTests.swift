@@ -109,6 +109,42 @@ struct ScheduleTests {
         #expect(schedule.next(after: evening, calendar: calendar) { $0 != Cue.blackoutID }?.at == date(2026, 12, 9, 8))
     }
 
+    @Test func openingLateMakesTheMissedChange() {
+        let schedule = Schedule.churchDefault
+        // Walk-in went up Sunday; Prism opens Tuesday 4:20 PM: the 4 PM off.
+        let missed = schedule.catchUp(liveSince: date(2026, 12, 6, 9), now: date(2026, 12, 8, 16, 20), calendar: calendar)
+        #expect(missed?.cueID == Cue.blackoutID)
+        #expect(missed?.at == date(2026, 12, 8, 16))
+        // No time saved for the scene (an older Prism): the same.
+        #expect(schedule.catchUp(liveSince: nil, now: date(2026, 12, 8, 16, 20), calendar: calendar)?.at == date(2026, 12, 8, 16))
+    }
+
+    @Test func aSceneAfterTheLastChangeStays() {
+        // Turned on by hand at 7 PM Tuesday; Prism restarts at 9 PM.
+        let schedule = Schedule.churchDefault
+        #expect(schedule.catchUp(liveSince: date(2026, 12, 8, 19), now: date(2026, 12, 8, 21), calendar: calendar) == nil)
+    }
+
+    @Test func neverDuringAService() {
+        let schedule = Schedule.churchDefault
+        // Wednesday 7 PM, students: the 4 PM off isn't made.
+        #expect(schedule.isDuringService(date(2026, 12, 9, 19), calendar: calendar))
+        #expect(schedule.catchUp(liveSince: date(2026, 12, 9, 9), now: date(2026, 12, 9, 19), calendar: calendar) == nil)
+        // Sunday 10 AM.
+        #expect(schedule.catchUp(liveSince: date(2026, 12, 12, 9), now: date(2026, 12, 13, 10), calendar: calendar) == nil)
+        // Wednesday 9:30 PM, after: it is.
+        #expect(schedule.catchUp(liveSince: date(2026, 12, 9, 9), now: date(2026, 12, 9, 21, 30), calendar: calendar)?.cueID == Cue.blackoutID)
+        // Saturday, no service.
+        #expect(!schedule.isDuringService(date(2026, 12, 12, 10), calendar: calendar))
+    }
+
+    @Test func notFurtherBackThanAWeek() {
+        let schedule = Schedule(weekly: [.init(id: "x", weekdays: [7], hour: 10, minute: 0, cueID: "walkIn")])
+        #expect(schedule.catchUp(liveSince: nil, now: date(2026, 12, 18, 10), calendar: calendar)?.at == date(2026, 12, 12, 10))
+        let paused = Schedule(isOn: false, weekly: schedule.weekly)
+        #expect(paused.catchUp(liveSince: nil, now: date(2026, 12, 18, 10), calendar: calendar) == nil)
+    }
+
     @Test func oldOneTimeEntriesArePruned() {
         let old = Schedule.OneTime(id: "old", at: date(2026, 12, 1, 9), cueID: "walkIn")
         let yesterday = Schedule.OneTime(id: "yesterday", at: date(2026, 12, 7, 9), cueID: "walkIn")

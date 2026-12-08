@@ -26,8 +26,11 @@ moves.
   off at 4:00 PM (on is Walk-in). **One time:** a scene on a date; by
   default it replaces that day's weekly times, and "No change" just switches
   them off for the day (a holiday). Past dates are removed the day after.
-  Prism must be open; a change missed while the Mac was off is made if
-  Prism opens within ten minutes of it. **Wait while Screens is running**
+  Prism must be open. When it opens, it makes the last change it missed
+  while closed (up to a week back) instead of putting the old scene back,
+  unless a scene went up after that change; never during service times
+  (Sundays 5 AM–2 PM, Wednesdays 5–9 PM), when it puts the old scene back
+  as before. **Wait while Screens is running**
   (on by default): a change that falls due within 15 minutes of a Screens
   cue waits until Screens has been quiet for 15 minutes, so a service that
   runs long isn't blacked out; the toolbar and the sheet show what's

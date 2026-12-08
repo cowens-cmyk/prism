@@ -13,8 +13,21 @@ public struct Schedule: Codable, Equatable, Sendable {
     public var waitsForScreens: Bool
     public var weekly: [Weekly]
     public var oneTime: [OneTime]
+    /// When services run (with the hour before). Prism opening in one of
+    /// these never makes a change it missed while closed: it could black
+    /// out a service.
+    public var services: [ServiceTime]
 
     public static let quietMinutes = 15.0
+    /// How far back a change missed while Prism was closed is still made
+    /// when it opens.
+    public static let catchUpDays = 7
+
+    /// Sundays 5:00 AM–2:00 PM, Wednesdays 5:00–9:00 PM (Hope Students).
+    public static let churchServices = [
+        ServiceTime(weekday: 1, start: 5 * 60, end: 14 * 60),
+        ServiceTime(weekday: 4, start: 17 * 60, end: 21 * 60),
+    ]
 
     /// Hope Church's week, which a Mac without a saved schedule starts from:
     /// Sundays on at 6:00 AM and off at 2:00 PM, Monday to Thursday on at
@@ -26,11 +39,13 @@ public struct Schedule: Codable, Equatable, Sendable {
         Weekly(id: "weekday-off", weekdays: [2, 3, 4, 5], hour: 16, minute: 0, cueID: Cue.blackoutID),
     ])
 
-    public init(isOn: Bool = true, waitsForScreens: Bool = true, weekly: [Weekly] = [], oneTime: [OneTime] = []) {
+    public init(isOn: Bool = true, waitsForScreens: Bool = true, weekly: [Weekly] = [], oneTime: [OneTime] = [],
+                services: [ServiceTime] = Schedule.churchServices) {
         self.isOn = isOn
         self.waitsForScreens = waitsForScreens
         self.weekly = weekly
         self.oneTime = oneTime
+        self.services = services
     }
 
     public init(from decoder: Decoder) throws {
@@ -39,6 +54,38 @@ public struct Schedule: Codable, Equatable, Sendable {
         waitsForScreens = try c.decodeIfPresent(Bool.self, forKey: .waitsForScreens) ?? true
         weekly = (try? c.decodeIfPresent([Weekly].self, forKey: .weekly)) ?? []
         oneTime = (try? c.decodeIfPresent([OneTime].self, forKey: .oneTime)) ?? []
+        services = (try? c.decodeIfPresent([ServiceTime].self, forKey: .services)) ?? Schedule.churchServices
+    }
+
+    /// A weekday's span of service, in minutes from midnight.
+    public struct ServiceTime: Codable, Hashable, Sendable {
+        /// 1 Sunday … 7 Saturday.
+        public var weekday: Int
+        public var start: Int
+        public var end: Int
+
+        public init(weekday: Int, start: Int, end: Int) {
+            self.weekday = weekday
+            self.start = start
+            self.end = end
+        }
+    }
+
+    public func isDuringService(_ date: Date, calendar: Calendar = .current) -> Bool {
+        let parts = calendar.dateComponents([.weekday, .hour, .minute], from: date)
+        let minute = (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
+        return services.contains { $0.weekday == parts.weekday && minute >= $0.start && minute < $0.end }
+    }
+
+    /// The change Prism missed while it was closed, to make as it opens:
+    /// the last one since the saved scene went up (up to a week back), so a
+    /// scene put up by hand or by Screens after it stays. Nothing during a
+    /// service time, and nothing without a scene to put up.
+    public func catchUp(liveSince: Date?, now: Date, calendar: Calendar = .current) -> Occurrence? {
+        guard isOn, !isDuringService(now, calendar: calendar) else { return nil }
+        let week = calendar.date(byAdding: .day, value: -Self.catchUpDays, to: now) ?? now
+        let start = max(liveSince ?? .distantPast, week)
+        return occurrences(after: start, through: now, calendar: calendar).last { $0.cueID != nil }
     }
 
     /// A scene at a time of day on chosen days of the week.
