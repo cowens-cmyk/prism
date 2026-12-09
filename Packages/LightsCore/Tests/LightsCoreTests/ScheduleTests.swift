@@ -97,15 +97,15 @@ struct ScheduleTests {
         let lines = week.map { "\(calendar.component(.weekday, from: $0.at)) \(calendar.component(.hour, from: $0.at)) \($0.cueID!)" }
         #expect(lines == ["1 6 walkIn", "1 14 blackout",
                           "2 8 walkIn", "2 16 blackout", "3 8 walkIn", "3 16 blackout",
-                          "4 8 walkIn", "4 16 blackout", "5 8 walkIn", "5 16 blackout"])
+                          "4 8 walkIn", "4 22 blackout", "5 8 walkIn", "5 16 blackout"])
     }
 
     @Test func nextOffAndNextOn() {
         let schedule = Schedule.churchDefault
         // Tuesday evening, lights put on by hand: nothing turns them off
-        // until Wednesday 4 PM; they'd come on by themselves at 8 AM.
+        // until Wednesday 10 PM; they'd come on by themselves at 8 AM.
         let evening = date(2026, 12, 8, 19)
-        #expect(schedule.next(after: evening, calendar: calendar) { $0 == Cue.blackoutID }?.at == date(2026, 12, 9, 16))
+        #expect(schedule.next(after: evening, calendar: calendar) { $0 == Cue.blackoutID }?.at == date(2026, 12, 9, 22))
         #expect(schedule.next(after: evening, calendar: calendar) { $0 != Cue.blackoutID }?.at == date(2026, 12, 9, 8))
     }
 
@@ -127,13 +127,13 @@ struct ScheduleTests {
 
     @Test func neverDuringAService() {
         let schedule = Schedule.churchDefault
-        // Wednesday 7 PM, students: the 4 PM off isn't made.
+        // Wednesday 7 PM, students: no change is made.
         #expect(schedule.isDuringService(date(2026, 12, 9, 19), calendar: calendar))
         #expect(schedule.catchUp(liveSince: date(2026, 12, 9, 9), now: date(2026, 12, 9, 19), calendar: calendar) == nil)
         // Sunday 10 AM.
         #expect(schedule.catchUp(liveSince: date(2026, 12, 12, 9), now: date(2026, 12, 13, 10), calendar: calendar) == nil)
-        // Wednesday 9:30 PM, after: it is.
-        #expect(schedule.catchUp(liveSince: date(2026, 12, 9, 9), now: date(2026, 12, 9, 21, 30), calendar: calendar)?.cueID == Cue.blackoutID)
+        // Wednesday 10:30 PM, after the 10 PM off: it's made.
+        #expect(schedule.catchUp(liveSince: date(2026, 12, 9, 9), now: date(2026, 12, 9, 22, 30), calendar: calendar)?.cueID == Cue.blackoutID)
         // Saturday, no service.
         #expect(!schedule.isDuringService(date(2026, 12, 12, 10), calendar: calendar))
     }

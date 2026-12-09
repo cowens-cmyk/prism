@@ -23,7 +23,7 @@ moves.
 - **Schedule:** the calendar toolbar button (⇧⌘S). **Every week:** a scene
   at a time on chosen days; Blackout is off. A new Mac starts with Sundays
   on at 6:00 AM and off at 2:00 PM, and Monday to Thursday on at 8:00 AM and
-  off at 4:00 PM (on is Walk-in). **One time:** a scene on a date; by
+  off at 4:00 PM, except Wednesday off at 10:00 PM (on is Walk-in). **One time:** a scene on a date; by
   default it replaces that day's weekly times, and "No change" just switches
   them off for the day (a holiday). Past dates are removed the day after.
   Prism must be open. When it opens, it makes the last change it missed

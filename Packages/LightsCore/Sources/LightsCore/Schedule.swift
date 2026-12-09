@@ -36,7 +36,8 @@ public struct Schedule: Codable, Equatable, Sendable {
         Weekly(id: "sunday-on", weekdays: [1], hour: 6, minute: 0, cueID: "walkIn"),
         Weekly(id: "sunday-off", weekdays: [1], hour: 14, minute: 0, cueID: Cue.blackoutID),
         Weekly(id: "weekday-on", weekdays: [2, 3, 4, 5], hour: 8, minute: 0, cueID: "walkIn"),
-        Weekly(id: "weekday-off", weekdays: [2, 3, 4, 5], hour: 16, minute: 0, cueID: Cue.blackoutID),
+        Weekly(id: "weekday-off", weekdays: [2, 3, 5], hour: 16, minute: 0, cueID: Cue.blackoutID),
+        Weekly(id: "wednesday-off", weekdays: [4], hour: 22, minute: 0, cueID: Cue.blackoutID),
     ])
 
     public init(isOn: Bool = true, waitsForScreens: Bool = true, weekly: [Weekly] = [], oneTime: [OneTime] = [],
