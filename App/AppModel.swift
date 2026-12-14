@@ -223,6 +223,7 @@ final class AppModel {
         watchNetworks()
         applyClaude()
         startBackgroundChecks()
+        if screensAPI.isSetUp { _ = liveFeed(screensAPI) }
         startSchedule()
         // The show file on the Desktop is there from the first launch, not
         // only once something has been changed.
@@ -481,15 +482,20 @@ final class AppModel {
     /// The follower, or the watch on Screens' slide while a cue that
     /// doesn't match is live.
     @ObservationIgnored private var matchTask: Task<Void, Never>?
-    /// Screens' push of each live change (ScreensLiveFeed), opened when a
-    /// follower first needs it and kept open; a new address or key opens a
-    /// new one.
+    /// Screens' push of each live change and of plan background changes
+    /// (ScreensLiveFeed), opened at launch and kept open; a new address or
+    /// key opens a new one.
     @ObservationIgnored private var screensFeed: ScreensLiveFeed?
 
     private func liveFeed(_ api: ScreensAPI) -> ScreensLiveFeed {
         if let screensFeed { return screensFeed }
         let feed = ScreensLiveFeed(api: api)
-        Task { await feed.start() }
+        Task {
+            // A background changed in the plan (or the socket just opened):
+            // look at the plan now rather than at the next 15 s check.
+            await feed.onPlanChange { Task { @MainActor [weak self] in self?.checkBackgroundsNow() } }
+            await feed.start()
+        }
         screensFeed = feed
         return feed
     }
@@ -563,6 +569,7 @@ final class AppModel {
     private func restartScreens() {
         if let old = screensFeed { Task { await old.stop() } }
         screensFeed = nil
+        if screensAPI.isSetUp { _ = liveFeed(screensAPI) }
         guard let id = liveCueID, cue(id) != nil else { return }
         if followingCueID == id {
             matchScreensBackground(for: id)

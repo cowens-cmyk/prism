@@ -54,11 +54,20 @@ private final class FakeScreensSocket: @unchecked Sendable {
     func stop() { listener.cancel(); connection?.cancel() }
 }
 
+private final class Counter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var count = 0
+    var value: Int { lock.withLock { count } }
+    func add() { lock.withLock { count += 1 } }
+}
+
 struct ScreensLiveFeedTests {
     @Test func readsScreensMessages() {
         #expect(ScreensLiveFeed.kind(of: #"{"type":"event","topic":"show","data":{}}"#) == .showChanged)
         #expect(ScreensLiveFeed.kind(of: #"{"type":"event","topic":"timers","data":[]}"#) == .other)
         #expect(ScreensLiveFeed.kind(of: #"{"type":"subscribed","topics":["show"]}"#) == .subscribed)
+        #expect(ScreensLiveFeed.kind(of: #"{"type":"event","topic":"lighting","data":{"positions":[]}}"#) == .lightingChanged)
+        #expect(ScreensLiveFeed.kind(of: #"{"type":"pong"}"#) == .other)
         #expect(ScreensLiveFeed.kind(of: "not json") == .other)
     }
 
@@ -73,11 +82,20 @@ struct ScreensLiveFeedTests {
         try await server.start()
         defer { server.stop() }
         let feed = ScreensLiveFeed(api: ScreensAPI(host: "127.0.0.1", port: server.port, key: "k"))
+        let planChecks = Counter()
+        await feed.onPlanChange { planChecks.add() }
         await feed.start()
         // Connected once Screens answers the subscribe.
         for _ in 0..<100 where await !feed.isConnected { try await Task.sleep(for: .milliseconds(20)) }
         #expect(await feed.isConnected)
         #expect(server.subscribeText?.contains(#""show""#) == true)
+        #expect(server.subscribeText?.contains(#""lighting""#) == true)
+        // Connecting looks at the plan once; a lighting push looks again.
+        #expect(planChecks.value == 1)
+        server.send(#"{"type":"event","topic":"lighting","data":{"positions":[]}}"#)
+        for _ in 0..<50 where planChecks.value < 2 { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(planChecks.value == 2)
+        _ = await feed.wait(upTo: 0.01) // the connect's own wake-up
 
         Task {
             try? await Task.sleep(for: .milliseconds(200))

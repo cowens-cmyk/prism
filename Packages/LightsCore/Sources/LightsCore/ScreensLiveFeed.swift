@@ -6,6 +6,12 @@ import Foundation
 /// or a swapped background reaches the SlimPARs as soon as Screens shows it.
 /// The old asking stays as a slower backup; if the socket can't connect or
 /// drops, the follower asks at its old pace until it's back.
+///
+/// Its "lighting" topic (Screens 0.45.61 and later) pushes the plan's
+/// backgrounds whenever another plan opens, an item moves, or an item's
+/// first background changes (here, on another Mac, or by a Shepherd sync):
+/// `onPlanChange` runs then, and on every (re)connect, since Screens sends
+/// nothing on subscribe. An older Screens just never pushes it.
 public actor ScreensLiveFeed {
     /// While connected, how long the follower waits between its own checks
     /// when Screens pushes nothing: a backup in case a push goes missing.
@@ -14,6 +20,10 @@ public actor ScreensLiveFeed {
     /// burst of pushes (text, overlays) doesn't mean a burst of reads.
     public static let minimumGap = 0.05
     static let reconnectDelay = 3.0
+    /// A ping this often; no pong for `deadAfter` means the socket is dead
+    /// even if it hasn't said so, and it's opened again.
+    static let pingEvery = 10.0
+    static let deadAfter = 25.0
 
     private let url: URL?
     private var runner: Task<Void, Never>?
@@ -22,6 +32,13 @@ public actor ScreensLiveFeed {
     /// A push that came while nobody was waiting: the next wait returns at once.
     private var pending = false
     public private(set) var isConnected = false
+    private var planChanged: (@Sendable () -> Void)?
+    private var lastHeard = ContinuousClock.now
+
+    /// Runs when Screens' plan backgrounds may have changed.
+    public func onPlanChange(_ handler: @escaping @Sendable () -> Void) {
+        planChanged = handler
+    }
 
     public init(api: ScreensAPI) {
         url = api.webSocketURL
@@ -91,19 +108,36 @@ public actor ScreensLiveFeed {
             let socket = URLSession.shared.webSocketTask(with: url)
             self.socket = socket
             socket.resume()
+            lastHeard = .now
+            let pinger = Task { [weak self] in
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(Self.pingEvery))
+                    guard let self, !Task.isCancelled else { return }
+                    if await !self.stillAlive() { socket.cancel(with: .goingAway, reason: nil); return }
+                    try? await socket.send(.string(#"{"type":"ping"}"#))
+                }
+            }
             do {
-                try await socket.send(.string(#"{"type":"subscribe","topics":["show"]}"#))
+                try await socket.send(.string(#"{"type":"subscribe","topics":["show","lighting"]}"#))
                 while !Task.isCancelled {
                     guard case .string(let text) = try await socket.receive() else { continue }
+                    lastHeard = .now
                     switch Self.kind(of: text) {
-                    case .subscribed: isConnected = true
+                    case .subscribed:
+                        isConnected = true
+                        // Nothing is pushed on subscribe: look once now.
+                        planChanged?()
+                        await pushed()
                     case .showChanged:
                         isConnected = true
                         await pushed()
+                    case .lightingChanged:
+                        planChanged?()
                     case .other: break
                     }
                 }
             } catch {}
+            pinger.cancel()
             socket.cancel(with: .goingAway, reason: nil)
             if isConnected {
                 isConnected = false
@@ -114,7 +148,11 @@ public actor ScreensLiveFeed {
         }
     }
 
-    enum Kind: Equatable { case subscribed, showChanged, other }
+    private func stillAlive() -> Bool {
+        ContinuousClock.now - lastHeard < .seconds(Self.deadAfter)
+    }
+
+    enum Kind: Equatable { case subscribed, showChanged, lightingChanged, other }
 
     /// What one WebSocket message from Screens is.
     static func kind(of text: String) -> Kind {
@@ -123,6 +161,7 @@ public actor ScreensLiveFeed {
         else { return .other }
         if type == "subscribed", (object["topics"] as? [String])?.contains("show") == true { return .subscribed }
         if type == "event", object["topic"] as? String == "show" { return .showChanged }
+        if type == "event", object["topic"] as? String == "lighting" { return .lightingChanged }
         return .other
     }
 }

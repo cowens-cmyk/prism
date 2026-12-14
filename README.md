@@ -87,7 +87,8 @@ moves.
   (or Screens sending its note again) keeps Screens' colour. Needs Screens'
   Local API (see below).
 - **Background changes in the plan:** every 15 seconds (and soon after
-  launch or a new key) Prism asks Screens which background each song and
+  launch or a new key, and at once when Screens 0.45.61 or later pushes a
+  change in the plan, including a Shepherd sync) Prism asks Screens which background each song and
   the countdown in the open plan starts on. When one has changed since the
   last look, that cue takes the new background's picture and colour, so it
   goes up matching instead of starting on the old one. A dark background
