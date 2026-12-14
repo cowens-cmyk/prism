@@ -9,9 +9,10 @@ import Foundation
 /// when one has changed since it last looked, hands back the new picture and
 /// colour for the cue to keep.
 public struct ScreensBackgroundSync: Sendable {
-    /// How often Prism asks: often enough that a background swapped during
-    /// the week, or just before the service, is in the cue before it goes up.
-    public static let interval: Double = 60
+    /// How often Prism asks: often enough that a background swapped in the
+    /// plan, even just before the song, is in the cue before it goes up. The
+    /// read is a small JSON list; a picture is fetched only when one changed.
+    public static let interval: Double = 15
 
     public struct Update: Equatable, Sendable {
         public var position: String

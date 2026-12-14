@@ -67,9 +67,16 @@ struct GroupColorTests {
         #expect(ImagePalette.groupColors(in: words).count == 1)
     }
 
+    @Test func orangePinkAndPurpleAreThreeColours() {
+        // This week's Song 4: orange into pink into purple. Pink and purple
+        // are 30° apart, which once counted as one colour.
+        let image = bands([(1, 0.33, 0.1, 0.56), (1, 0.35, 0.74, 0.25), (0.93, 0.25, 1, 0.19)])
+        #expect(ImagePalette.groupColors(in: image).count == 3)
+    }
+
     @Test func twoShadesOfOneColourAreOneColour() {
-        // Blue and a slightly purpler blue, 25° apart.
-        let image = bands([(0, 0.2, 1, 0.5), (0.25, 0, 1, 0.5)])
+        // Blue and a slightly purpler blue, 15° apart.
+        let image = bands([(0, 0.2, 1, 0.5), (0.05, 0, 1, 0.5)])
         #expect(ImagePalette.groupColors(in: image).count == 1)
     }
 }

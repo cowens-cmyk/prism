@@ -2,7 +2,7 @@ import Foundation
 
 /// Keeps a matching cue's SlimPARs on Screens' background for as long as the
 /// cue is live. It reads what Screens has live (a small status read, under a
-/// second apart) and asks for the background again only when the slide or
+/// second apart, or at once when Screens pushes a change: ScreensLiveFeed) and asks for the background again only when the slide or
 /// its media changes. Asking once when the note arrived was unreliable: the
 /// note can come before Screens shows the new slide, and a song can change
 /// backgrounds part way through.
@@ -16,7 +16,9 @@ public struct ScreensFollower: Sendable {
 
     public var signature: @Sendable () async -> Result<String, ScreensAPI.Failure>
     public var background: @Sendable () async -> Result<Data, ScreensAPI.Failure>
-    public var pause: @Sendable (Double) async -> Void
+    /// Waits up to the seconds given, or less when Screens pushes a change;
+    /// gives back how long it waited.
+    public var pause: @Sendable (Double) async -> Double
     /// The background's colours from its JPEG.
     public var color: @Sendable (Data) -> SlimparColors?
     /// How long the slide that was up before the note gets to give way.
@@ -24,17 +26,23 @@ public struct ScreensFollower: Sendable {
 
     /// `perGroup`: a background with more than one colour gives each SlimPAR
     /// group its own (SlimparColors.fromBackground); off, one colour for all.
-    public init(api: ScreensAPI, perGroup: Bool) {
+    /// `feed`: Screens' push, when Prism has one open; without it the
+    /// follower only asks, as before.
+    public init(api: ScreensAPI, perGroup: Bool, feed: ScreensLiveFeed? = nil) {
         signature = { await api.liveSignature() }
         background = { await api.backgroundJPEG() }
-        pause = { try? await Task.sleep(for: .seconds($0)) }
+        pause = { seconds in
+            if let feed { return await feed.wait(upTo: seconds) }
+            try? await Task.sleep(for: .seconds(seconds))
+            return seconds
+        }
         color = { jpeg in ScreensAPI.slimparColors(from: jpeg, perGroup: perGroup) }
     }
 
     public init(
         signature: @escaping @Sendable () async -> Result<String, ScreensAPI.Failure>,
         background: @escaping @Sendable () async -> Result<Data, ScreensAPI.Failure>,
-        pause: @escaping @Sendable (Double) async -> Void,
+        pause: @escaping @Sendable (Double) async -> Double,
         color: @escaping @Sendable (Data) -> SlimparColors?
     ) {
         self.signature = signature
@@ -92,8 +100,7 @@ public struct ScreensFollower: Sendable {
             await send(.problem(problem))
             // A wrong key or address won't fix itself in a second.
             let wait = problem != nil ? 3 : (current == nil ? 0.2 : 0.75)
-            await pause(wait)
-            elapsed += wait
+            elapsed += await pause(wait)
         }
         return current
     }
@@ -113,7 +120,7 @@ public struct ScreensFollower: Sendable {
                 await followed(live)
                 wait = 0.75
             }
-            await pause(wait)
+            _ = await pause(wait)
         }
     }
 

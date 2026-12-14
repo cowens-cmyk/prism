@@ -54,8 +54,10 @@ moves.
   click another one to use it instead.
 - **Songs match Screens:** while a matching cue is live, the SlimPARs take
   the colour of Screens' live background, and follow it when the slide or
-  its media changes (Prism reads what's live in Screens under a second
-  apart; the background is fetched only when it changes) (a motion background's frame
+  its media changes (Screens pushes each live change to Prism over its
+  WebSocket, and Prism also checks every 2 seconds as a backup, or under a
+  second apart if the push isn't available; the background is fetched only
+  when it changes) (a motion background's frame
   included) at the levels the cue sets. A dark or black-and-white
   background leaves the cue's own colour up. It isn't saved into the cue, since
   next week's song has another background; **Keep This Colour** saves it. A SlimPAR
@@ -65,7 +67,8 @@ moves.
   back to Screens' background. The cue's **Match Screens' background**
   switch turns it on again.
   **Colours per group:** when a background has more than one clear
-  colour, each SlimPAR group can take one, every light in a group the same:
+  colour (hues 30° or more apart, such as orange, pink and purple), each
+  SlimPAR group can take one, every light in a group the same:
   with two, the Screen and Ceiling SlimPARs take the main colour and the
   Floor SlimPARs the other (blue and white: blue above, white below); with
   three, Screen, Ceiling and Floor take one each. A colour needs about 5% of
@@ -83,7 +86,7 @@ moves.
   address in Settings is used at once too. Go on the song that's already up
   (or Screens sending its note again) keeps Screens' colour. Needs Screens'
   Local API (see below).
-- **Background changes in the plan:** every minute (and soon after
+- **Background changes in the plan:** every 15 seconds (and soon after
   launch or a new key) Prism asks Screens which background each song and
   the countdown in the open plan starts on. When one has changed since the
   last look, that cue takes the new background's picture and colour, so it

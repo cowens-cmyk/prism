@@ -191,6 +191,12 @@ final class AppModel {
             defaults.removeObject(forKey: Self.seenBackgroundsKey)
             defaults.set(true, forKey: "slimparGroupsApplied")
         }
+        // Once more when the rule found more colours per background
+        // (orange, pink and purple as three): every song takes it again.
+        if !defaults.bool(forKey: "slimparGroupsWiderApplied") {
+            defaults.removeObject(forKey: Self.seenBackgroundsKey)
+            defaults.set(true, forKey: "slimparGroupsWiderApplied")
+        }
         if !defaults.bool(forKey: "songSlimparsDimmed") {
             edit { [rig] in $0.dimSongSlimpars(rig: rig) }
             defaults.set(true, forKey: "songSlimparsDimmed")
@@ -475,6 +481,18 @@ final class AppModel {
     /// The follower, or the watch on Screens' slide while a cue that
     /// doesn't match is live.
     @ObservationIgnored private var matchTask: Task<Void, Never>?
+    /// Screens' push of each live change (ScreensLiveFeed), opened when a
+    /// follower first needs it and kept open; a new address or key opens a
+    /// new one.
+    @ObservationIgnored private var screensFeed: ScreensLiveFeed?
+
+    private func liveFeed(_ api: ScreensAPI) -> ScreensLiveFeed {
+        if let screensFeed { return screensFeed }
+        let feed = ScreensLiveFeed(api: api)
+        Task { await feed.start() }
+        screensFeed = feed
+        return feed
+    }
     /// The live cue, while its SlimPARs are meant to follow Screens. Set
     /// even when the key is missing, so entering it starts matching.
     @ObservationIgnored private var followingCueID: String?
@@ -505,7 +523,7 @@ final class AppModel {
             return
         }
         let stale = lastScreensSignature
-        let follower = ScreensFollower(api: api, perGroup: slimparColorsPerGroup)
+        let follower = ScreensFollower(api: api, perGroup: slimparColorsPerGroup, feed: liveFeed(api))
         matchTask = Task { @MainActor in
             await follower.run(
                 stale: stale,
@@ -526,7 +544,7 @@ final class AppModel {
         stopFollowingScreens()
         let api = screensAPI
         guard api.isSetUp else { return }
-        let follower = ScreensFollower(api: api, perGroup: slimparColorsPerGroup)
+        let follower = ScreensFollower(api: api, perGroup: slimparColorsPerGroup, feed: liveFeed(api))
         matchTask = Task { @MainActor in
             await follower.watch(
                 stillLive: { [weak self] in self?.liveCueID == cueID },
@@ -543,6 +561,8 @@ final class AppModel {
     /// With a new Screens address or key: the live cue carries on as it
     /// was (following, or a colour picked by hand), through the new one.
     private func restartScreens() {
+        if let old = screensFeed { Task { await old.stop() } }
+        screensFeed = nil
         guard let id = liveCueID, cue(id) != nil else { return }
         if followingCueID == id {
             matchScreensBackground(for: id)

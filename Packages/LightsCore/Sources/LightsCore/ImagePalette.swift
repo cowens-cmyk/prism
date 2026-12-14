@@ -32,7 +32,10 @@ public enum ImagePalette {
     /// gives white, a few white words on blue don't.
     static let groupWhiteShare = 0.10
     /// Two colours closer than this in hue are one colour to the room.
-    static let groupHueSpacing = 45.0
+    /// 30°: orange, pink and purple are three colours (a sunset background
+    /// lights each SlimPAR group differently); two blues 15° apart are one.
+    /// Hues come in 10° buckets, so in practice 30° or more apart is two.
+    static let groupHueSpacing = 30.0
 
     /// Up to three colours for the SlimPAR groups, strongest first. The
     /// first is always `vividColors(in:).first`, the colour matching used

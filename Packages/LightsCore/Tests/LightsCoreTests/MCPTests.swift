@@ -371,7 +371,7 @@ final class ScriptedScreens: @unchecked Sendable {
                 self.backgroundReads += 1
                 return self.backgrounds[self.current] ?? .failure(.noBackground)
             } },
-            pause: { _ in await Task.yield() },
+            pause: { seconds in await Task.yield(); return seconds },
             color: { data in SlimparColors.all(LightColor(hex: String(decoding: data, as: UTF8.self))) })
     }
 }

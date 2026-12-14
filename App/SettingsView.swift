@@ -180,7 +180,7 @@ struct SettingsView: View {
             Text("A colour per group: when a background has more than one colour, the Screen, Ceiling and Floor SlimPARs can each take one, every light in a group the same. Two colours: Screen and Ceiling take the main one, Floor the other. One colour for all: every SlimPAR takes the main colour, as before.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
-            Text("Every minute Prism looks at the plan open in Screens. When a song's or the countdown's background has changed, that cue takes the new background's colour, so it goes up matching. A cue that's live changes once it's done.")
+            Text("Every 15 seconds Prism looks at the plan open in Screens. When a song's or the countdown's background has changed, that cue takes the new background's colour, so it goes up matching. A cue that's live changes once it's done.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
