@@ -362,7 +362,7 @@ struct GroupRow: View {
                     set: { color in set { $0.color = color } },
                     setAllSlimpars: { color in model.setSlimparColor(color, in: cue.id) })
             } else {
-                Orb(color: Theme.tungsten, level: look.level, size: 30)
+                Orb(color: group.fixedColor ?? Theme.tungsten, level: look.level, size: 30)
                     .frame(width: 34)
             }
             VStack(alignment: .leading, spacing: 2) {
@@ -398,6 +398,7 @@ struct GroupRow: View {
     private func subtitle(_ look: GroupLook) -> String {
         let count = group.fixtures.filter { $0 != "FX1" }.count
         let lights = count == 1 ? "1 light" : "\(count) lights"
+        if group.fixedColor != nil { return "\(lights) · always warm white" }
         guard let color = look.color else { return lights }
         return "\(lights) · \(Swatch.all.first { $0.color == color }?.name ?? color.hex)"
     }

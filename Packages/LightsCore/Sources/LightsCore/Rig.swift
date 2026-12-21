@@ -111,6 +111,9 @@ public struct LightGroup: Identifiable, Hashable, Sendable {
     public var fixtures: [String]
     /// Whether the group takes a colour, or only a brightness.
     public var hasColor: Bool
+    /// The colour a brightness-only group always shines in, when its lights
+    /// do have colour LEDs. Cues then only set how bright it is.
+    public var fixedColor: LightColor? = nil
 
     public var isSlimpar: Bool { section == .slimpars }
 }
@@ -199,8 +202,17 @@ extension Rig {
             LightGroup(id: "blinders", name: "Blinders", section: .stage,
                        fixtures: names("BL", 1...4), hasColor: false),
             LightGroup(id: "house", name: "House Lights", section: .house,
-                       fixtures: names("H", [36] + Array(2...35)), hasColor: true),
+                       fixtures: names("H", [36] + Array(2...35)), hasColor: false,
+                       fixedColor: .houseWhite),
         ]
         return Rig(fixtures: fixtures, groups: groups)
     }()
+}
+
+extension LightColor {
+    /// The house lights' one colour: a slightly warm white, tuned by eye in
+    /// the room on the cannons (RGB only, amber off) in Dec 2026. Plain
+    /// #FFFFFF reads cold on them, more red reads pink, more green reads
+    /// green.
+    public static let houseWhite = LightColor(hex: "#FFFAC7")!
 }

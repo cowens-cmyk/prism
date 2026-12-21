@@ -2,7 +2,8 @@ import Foundation
 
 /// One group's setting in a cue.
 public struct GroupLook: Codable, Hashable, Sendable {
-    /// nil for brightness-only groups.
+    /// nil for brightness-only groups (their fixed colour, if any, comes
+    /// from the rig).
     public var color: LightColor?
     /// 0–1.
     public var level: Double
@@ -98,11 +99,12 @@ public struct Cue: Codable, Hashable, Identifiable, Sendable {
     }
 
     /// A group the cue doesn't mention is off, and white if it takes colour,
-    /// so a new group added to the rig starts dark in every old cue.
+    /// so a new group added to the rig starts dark in every old cue. A
+    /// brightness-only group gets its fixed colour, whatever the cue says.
     public func look(for group: LightGroup) -> GroupLook {
         var look = looks[group.id] ?? .off
         if group.hasColor, look.color == nil { look.color = .white }
-        if !group.hasColor { look.color = nil }
+        if !group.hasColor { look.color = group.fixedColor }
         return look
     }
 

@@ -125,8 +125,21 @@ import Testing
         // Pixel Stix: driver open, white pixels.
         #expect(frame.channels(of: Rig.hope.fixture("FX1")!) == [255, 0, 0, 0, 0, 0, 0])
         #expect(frame.channels(of: Rig.hope.fixture("P1")!) == [255, 255, 255])
-        // House cannons at 5%, white: RGB full, amber off, dimmer 13.
-        #expect(frame.channels(of: Rig.hope.fixture("H2")!) == [255, 255, 255, 0, 13])
+        // House cannons at 5%, in their own warm white (#FFFAC7), amber off,
+        // dimmer 13.
+        #expect(frame.channels(of: Rig.hope.fixture("H2")!) == [255, 250, 199, 0, 13])
+    }
+
+    /// The house lights only take a brightness: a colour a cue still
+    /// carries for them is ignored.
+    @Test func houseLightsKeepTheirWhite() {
+        let house = Rig.hope.group("house")!
+        #expect(!house.hasColor)
+        var cue = Show.bundledDefault().cues.first { $0.id == "walkIn" }!
+        cue.looks["house"] = GroupLook(color: LightColor(hex: "#FF00E5"), level: 0.5)
+        #expect(cue.look(for: house) == GroupLook(color: .houseWhite, level: 0.5))
+        let frame = Renderer.frame(for: cue, rig: .hope)
+        #expect(frame.channels(of: Rig.hope.fixture("H36")!) == [255, 250, 199, 0, 128])
     }
 
     /// Every dimmer closed and every pixel dark. Colour channels behind a
@@ -580,15 +593,15 @@ final class ManualClock: @unchecked Sendable {
 
 @Suite struct FileToleranceTests {
     @Test func missingFieldsReadAsDefaults() throws {
-        let json = #"{"cues":[{"name":"Bare"},{"id":"x","name":"Odd","fade":-3,"looks":{"house":{"level":4,"color":"nonsense"}}}]}"#
+        let json = #"{"cues":[{"name":"Bare"},{"id":"x","name":"Odd","fade":-3,"looks":{"wallWash":{"level":4,"color":"nonsense"}}}]}"#
         let show = try JSONDecoder().decode(Show.self, from: Data(json.utf8))
         #expect(show.version == 1)
         #expect(show.cues[0].fade == 5)
         #expect(show.cues[0].looks.isEmpty)
         #expect(!show.cues[0].id.isEmpty)
         #expect(show.cues[1].fade == 0)
-        #expect(show.cues[1].looks["house"] == GroupLook(color: nil, level: 1))
-        #expect(show.cues[1].look(for: Rig.hope.group("house")!).color == .white)
+        #expect(show.cues[1].looks["wallWash"] == GroupLook(color: nil, level: 1))
+        #expect(show.cues[1].look(for: Rig.hope.group("wallWash")!).color == .white)
     }
 
     @Test func duplicateIDsAreRepaired() throws {

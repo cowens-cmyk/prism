@@ -218,7 +218,7 @@ addresses).
 | Rear Wash | DW7–DW8 | 1 / 316–317 |
 | Stage Spots | E1, E4, EVE E-50Z | 1 / 318, 327 |
 | Floor Spots | E2, E3 | 1 / 321, 324 |
-| House Lights | H36, H2–H35, COB Cannon Wash 5-ch | 2 / 1–175 |
+| House Lights | H36, H2–H35, COB Cannon Wash 5-ch, always warm white #FFFAC7 (cues set only the brightness) | 2 / 1–175 |
 
 The patch is `Rig.hope` in `Packages/LightsCore/Sources/LightsCore/Rig.swift`.
 
